@@ -1,7 +1,8 @@
-data/external
-data/demo
+data
 tests
 experimental
 __pycache__
 *.zip
 .git
+.gitignore
+docker-compose.yaml

@@ -1,0 +1,21 @@
+services:
+  methylscope:
+    build: .
+    image: methylscope
+    container_name: methylscope
+    ports:
+      - "8501:8501"
+    environment:
+      APP_NAME: MethylScope
+      # Never set METHYLSCOPE_DEMO or METHYLSCOPE_SHOW_UNVALIDATED on a public server (see DEPLOY.md).
+    volumes:
+      # Data is not baked into the image (.dockerignore excludes data/): it is mounted read-only from the host.
+      # The app reads data/tcga/ (annotation.parquet + one folder per cancer type).
+      - ./data:/app/data:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
