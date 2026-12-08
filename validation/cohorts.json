@@ -1,0 +1,227 @@
+{
+  "_comment": "Candidate independent cohorts. Counts are from published descriptions; labels have NOT been checked yet. Run: python run_validation.py --labels, then fill normal_regex/tumor_regex/subtype_regex and set confirmed=true.",
+  "cohorts": [
+    {
+      "gse": "GSE66836",
+      "cancers": [
+        "LUAD"
+      ],
+      "expect_tumor": [
+        150,
+        175
+      ],
+      "expect_normal": [
+        15,
+        25
+      ],
+      "source": "single listing (preprint); also matches a Mol Oncol paper (164 LUAD, 19 normal lung)",
+      "confirmed": false,
+      "normal_regex": null,
+      "tumor_regex": null,
+      "subtype_regex": null,
+      "notes": "LUAD-specific"
+    },
+    {
+      "gse": "GSE69914",
+      "cancers": [
+        "BRCA"
+      ],
+      "expect_tumor": [
+        250,
+        320
+      ],
+      "expect_normal": [
+        40,
+        100
+      ],
+      "source": "GEO/ArrayExpress record + 3 papers",
+      "confirmed": false,
+      "normal_regex": null,
+      "tumor_regex": null,
+      "subtype_regex": null,
+      "notes": "50 healthy normal, 42 normal-adjacent, 263 unmatched + 42 matched cancers, BRCA1 carriers; decide which normals to use after --labels"
+    },
+    {
+      "gse": "GSE60185",
+      "cancers": [
+        "BRCA"
+      ],
+      "expect_tumor": [
+        190,
+        225
+      ],
+      "expect_normal": [
+        40,
+        50
+      ],
+      "source": "single listing (preprint)",
+      "confirmed": false,
+      "normal_regex": null,
+      "tumor_regex": null,
+      "subtype_regex": null,
+      "notes": ""
+    },
+    {
+      "gse": "GSE77718",
+      "cancers": [
+        "COAD",
+        "READ"
+      ],
+      "expect_tumor": [
+        85,
+        100
+      ],
+      "expect_normal": [
+        85,
+        100
+      ],
+      "source": "GEO record (94 matched pairs)",
+      "confirmed": true,
+      "normal_regex": "disease state: normal",
+      "tumor_regex": "disease state: tumou?r",
+      "subtype_regex": null,
+      "notes": "colorectal: pool TCGA COAD+READ. Labels checked 2026-12-07: 96 tumour + 96 normal (matched colon biopsies); values are beta with slight overshoot (clipped)."
+    },
+    {
+      "gse": "GSE48684",
+      "cancers": [
+        "COAD",
+        "READ"
+      ],
+      "expect_tumor": [
+        55,
+        70
+      ],
+      "expect_normal": [
+        15,
+        45
+      ],
+      "source": "PubMed abstract + preprint (counts differ between sources)",
+      "confirmed": false,
+      "normal_regex": null,
+      "tumor_regex": null,
+      "subtype_regex": null,
+      "notes": "also contains adenomas: exclude them"
+    },
+    {
+      "gse": "GSE76938",
+      "cancers": [
+        "PRAD"
+      ],
+      "expect_tumor": [
+        65,
+        80
+      ],
+      "expect_normal": [
+        55,
+        70
+      ],
+      "source": "GEO record + 4 papers (73 tumor, 63 benign-adjacent)",
+      "confirmed": true,
+      "normal_regex": "prostate benign tissue",
+      "tumor_regex": "prostate cancer tissue",
+      "subtype_regex": null,
+      "notes": "Labels checked 2026-12-07: 73 prostate cancer + 63 benign(-adjacent)."
+    },
+    {
+      "gse": "GSE112047",
+      "cancers": [
+        "PRAD"
+      ],
+      "expect_tumor": [
+        25,
+        40
+      ],
+      "expect_normal": [
+        12,
+        20
+      ],
+      "source": "single listing (preprint)",
+      "confirmed": false,
+      "normal_regex": null,
+      "tumor_regex": null,
+      "subtype_regex": null,
+      "notes": ""
+    },
+    {
+      "gse": "GSE61441",
+      "cancers": [
+        "KIRC"
+      ],
+      "expect_tumor": [
+        40,
+        50
+      ],
+      "expect_normal": [
+        40,
+        50
+      ],
+      "source": "single listing (preprint)",
+      "confirmed": false,
+      "normal_regex": null,
+      "tumor_regex": null,
+      "subtype_regex": null,
+      "notes": "paired kidney clear cell"
+    },
+    {
+      "gse": "GSE56588",
+      "cancers": [
+        "LIHC"
+      ],
+      "expect_tumor": [
+        200,
+        240
+      ],
+      "expect_normal": [
+        8,
+        14
+      ],
+      "source": "single listing (preprint)",
+      "confirmed": false,
+      "normal_regex": null,
+      "tumor_regex": null,
+      "subtype_regex": null,
+      "notes": ""
+    },
+    {
+      "gse": "GSE77269",
+      "cancers": [
+        "LIHC"
+      ],
+      "expect_tumor": [
+        15,
+        25
+      ],
+      "expect_normal": [
+        15,
+        25
+      ],
+      "source": "single listing (preprint)",
+      "confirmed": false,
+      "normal_regex": null,
+      "tumor_regex": null,
+      "subtype_regex": null,
+      "notes": "paired liver"
+    },
+    {
+      "gse": "GSE49149",
+      "cancers": [
+        "PAAD"
+      ],
+      "expect_tumor": [
+        150,
+        180
+      ],
+      "expect_normal": [
+        25,
+        35
+      ],
+      "source": "single listing (preprint)",
+      "confirmed": false,
+      "normal_regex": null,
+      "tumor_regex": null,
+      "subtype_regex": null,
+      "notes": ""
+    }
+  ]
+}

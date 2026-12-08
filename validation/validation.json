@@ -1,0 +1,51 @@
+{
+  "entries": [
+    {
+      "gse": "GSE56044",
+      "cancers": [
+        "LUAD",
+        "LUSC"
+      ],
+      "mode": "tumor_vs_normal",
+      "date": "2026-12-07",
+      "passed": true,
+      "n_tumor_ext": 124,
+      "n_normal_ext": 12,
+      "n_tumor_tcga": 839,
+      "n_normal_tcga": 74,
+      "metrics": {
+        "n_probes": 87630,
+        "spearman_all": 0.882,
+        "n_mid": 17954,
+        "spearman_mid": 0.929,
+        "n_strong": 4514,
+        "sign_agree": 1.0,
+        "replicated": 0.965,
+        "slope": 0.88,
+        "false_hits_rate": 0.0
+      },
+      "note": "Series has no histology labels: all lung carcinomas vs TCGA LUAD+LUSC pooled. Entered from the console output of the run on 2026-12-07; re-run with --record to regenerate."
+    },
+    {
+      "gse": "GSE39279",
+      "cancers": [
+        "LUSC"
+      ],
+      "mode": "tumor_only",
+      "date": "2026-12-07",
+      "passed": true,
+      "n_tumor_ext": 122,
+      "n_normal_ext": 0,
+      "n_tumor_tcga": 370,
+      "n_normal_tcga": 42,
+      "metrics": {
+        "n_probes": 87646,
+        "spearman_mean": 0.986,
+        "median_abs_diff": 0.04,
+        "n_variable": 61279,
+        "spearman_pct": 0.898
+      },
+      "note": "Squamous tumors only (the GEO series contains no normal samples). Entered from the console output of the run on 2026-12-07."
+    }
+  ]
+}

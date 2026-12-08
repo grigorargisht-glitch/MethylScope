@@ -1,0 +1,7 @@
+data/external
+data/demo
+tests
+experimental
+__pycache__
+*.zip
+.git

@@ -1,0 +1,34 @@
+=== GSE69914 === FAILED: Compressed file ended before the end-of-stream marker was reached
+
+=== GSE77718 (for TCGA COAD+READ); expected tumor [85, 100], normal [85, 100] ===
+samples: 192, probes: 325,997
+default classification: {'Normal': 96, 'Tumor': 96}
+label fields with few distinct values:
+  gender: m (98), f (89), na (5)
+  disease state: normal (96), tumour (96)
+  colon subdivision: ascending (52), na (31), sigmoid (28), caecum (23), transverse (18), descending (14), recto-sigmoid (14), hepatic flexure (10), splenic flexure (2)
+examples of Tumor:
+    | genomic dna from patient 458 [458t] | colon biopsy sample 458 | gender: f | disease state: tumour | colon subdivision: sigmoid | colon biopsy
+    | genomic dna from patient 617 [617t] | colon biopsy sample 617 | gender: m | disease state: tumour | colon subdivision: ascending | colon biopsy
+    | genomic dna from patient 543 [543t] | colon biopsy sample 543 | gender: m | disease state: tumour | colon subdivision: caecum | colon biopsy
+examples of Normal:
+    | genomic dna from patient 458 [458n] | colon biopsy sample 458 | gender: f | disease state: normal | colon subdivision: sigmoid | colon biopsy
+    | genomic dna from patient 617 [617n] | colon biopsy sample 617 | gender: m | disease state: normal | colon subdivision: ascending | colon biopsy
+    | genomic dna from patient 543 [543n] | colon biopsy sample 543 | gender: m | disease state: normal | colon subdivision: caecum | colon biopsy
+examples of UNCLASSIFIED:
+
+=== GSE76938 (for TCGA PRAD); expected tumor [65, 80], normal [55, 70] ===
+samples: 136, probes: 295,023
+default classification: {'Tumor': 73, 'Normal': 63}
+label fields with few distinct values:
+  tissue: prostate cancer tissue (73), prostate benign tissue (63)
+  ethinicity: caucasian (110), na (17), african_american (5), hispanic (2), asian (2)
+examples of Tumor:
+    | pc19t | prostate cancer tissue | tissue: prostate cancer tissue | age: 57 | ethinicity: caucasian
+    | pc47t | prostate cancer tissue | tissue: prostate cancer tissue | age: 51 | ethinicity: caucasian
+    | pc97t | prostate cancer tissue | tissue: prostate cancer tissue | age: 53 | ethinicity: caucasian
+examples of Normal:
+    | pc593n | prostate benign tissue | tissue: prostate benign tissue | age: 50 | ethinicity: caucasian
+    | pc551n | prostate benign tissue | tissue: prostate benign tissue | age: 48 | ethinicity: caucasian
+    | pc47n | prostate benign tissue | tissue: prostate benign tissue | age: 51 | ethinicity: caucasian
+examples of UNCLASSIFIED:
