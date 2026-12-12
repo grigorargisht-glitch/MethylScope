@@ -165,3 +165,29 @@ def analysis_samples(project: str) -> pd.DataFrame:
     no unvalidated tumor-vs-normal result can appear."""
     s = load_samples(project)
     return s[s["group"] == "Tumor"] if cancer_status(project) == "tumor_only" else s
+
+
+# ---------------------------------------------------------------- user sequences (Sequence page)
+EXAMPLE_FASTA = ROOT / "examples" / "CDKN2A_region_hg38.fa"
+
+
+def has_probe_context() -> bool:
+    return (data_dir() / "probe_context.parquet").exists()
+
+
+@st.cache_resource(show_spinner="Loading the 450K probe index (first use only)…")
+def probe_lookup():
+    """(probes, index) for recognising array CpGs in a sequence; built by prepare_sequence.py. None if missing."""
+    import sequence as sq
+    path = data_dir() / "probe_context.parquet"
+    if not path.exists():
+        return None
+    probes = pd.read_parquet(path, columns=["cpg", "context", "in_data"])
+    return probes, sq.probe_index(probes)
+
+
+def sequence_model():
+    """Calibration and test results of the methylation prediction (validation/sequence_model.json), or None."""
+    import json
+    p = validation.path().parent / "sequence_model.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None

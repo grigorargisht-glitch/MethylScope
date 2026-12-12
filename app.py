@@ -6,12 +6,14 @@ import pandas as pd
 import streamlit as st
 
 import data
+import fasta
 import plots
+import sequence
 import stats
 import validation
 
-APP_NAME = os.environ.get("APP_NAME", "MethylScope")
-PAGES = ["About", "Explorer", "Compare cancers", "Gene list", "Validation", "Methods"]
+APP_NAME = os.environ.get("APP_NAME", "LocusLabus")
+PAGES = ["About", "Explorer", "Compare cancers", "Gene list", "Your sequence", "Validation", "Methods"]
 ENTRY = re.compile(r"^[A-Z0-9][A-Z0-9._@-]{0,29}$")   # accepted gene symbols / CpG IDs (nothing else is ever displayed back)
 
 st.set_page_config(page_title=APP_NAME, page_icon="🧬", layout="wide")
@@ -91,7 +93,7 @@ def page_about():
     st.markdown("Search a gene or CpG site, or upload your own list of genes, and compare tumor with normal tissue across "
                 "cancer types using public TCGA data. **A cancer type is shown only after its results were confirmed in an "
                 "independent study.**")
-    c1, c2, c3 = st.columns(3)
+    c1, c2, c3, c4 = st.columns(4)
     with c1.container(border=True):
         st.markdown("#### Explorer")
         st.write("Search a gene or CpG IDs in one cancer type: box plots, a map along the gene, a sample heatmap and a CpG table.")
@@ -102,8 +104,12 @@ def page_about():
         st.button("Compare cancer types", on_click=goto, args=("Compare cancers",), key="b_cmp")
     with c3.container(border=True):
         st.markdown("#### Your gene list")
-        st.write("Paste or upload up to 500 genes or CpG IDs: heatmap across cancers, volcano plot, downloadable table.")
+        st.write("Paste or upload up to 500 genes or CpG IDs (text or FASTA): heatmap across cancers, volcano plot, downloadable table.")
         st.button("Analyse a gene list", on_click=goto, args=("Gene list",), key="b_gl")
+    with c4.container(border=True):
+        st.markdown("#### Your sequence")
+        st.write("Upload a DNA sequence: CpG sites, CpG islands, expected methylation, and real TCGA data for array CpGs.")
+        st.button("Analyse a sequence", on_click=goto, args=("Your sequence",), key="b_seq")
     first = "LUSC" if "LUSC" in projects else projects[0]
     st.button(f"Try an example: CDKN2A in {data.label(first)}", on_click=goto, args=("Explorer",),
               kwargs={"query": "CDKN2A", "project": first, "promoter_only": True}, key="b_example")
@@ -133,8 +139,9 @@ def page_about():
                 "so the average can understate them.")
 
     st.markdown("### What this app does not do")
-    st.markdown("- It does **not** analyse your own genome or methylation files. You provide gene names or CpG IDs; the results "
-                "come from the public TCGA data.\n"
+    st.markdown("- It does **not** analyse your own genome or methylation files, and does not measure methylation in your "
+                "samples. You provide gene names, CpG IDs or a DNA sequence; measured values come from the public TCGA "
+                "data, and for a sequence the app predicts only the *typical* methylation in normal tissue.\n"
                 "- It is **not** a diagnostic tool and gives no medical advice.\n"
                 "- It does not adjust for tumor purity, age, smoking or batch effects.\n"
                 "- Cancer types that were not confirmed independently are not shown.")
@@ -275,15 +282,24 @@ def page_gene_list():
     st.write("Check **your own list of genes** across cancer types. Lists are processed in your browser session and are not "
              "saved by the app. (Results come from public TCGA data; your own genome or methylation files are not analysed.)")
     left, right = st.columns(2)
-    left.text_area("Paste gene symbols and/or CpG IDs (separated by spaces, commas or new lines)", key="gl_text", height=170,
-                   placeholder="e.g. CDKN2A SHOX2 cg04026675 cg13601799")
+    left.text_area("Paste gene symbols and/or CpG IDs (separated by spaces, commas or new lines), or FASTA records",
+                   key="gl_text", height=170, placeholder="e.g. CDKN2A SHOX2 cg04026675 cg13601799")
     left.button("Use an example list", on_click=lambda: st.session_state.update(gl_text="CDKN2A SHOX2 HOXA9 MGMT APC CDH1"))
-    up = right.file_uploader("…or upload a .txt / .csv / .tsv file with gene symbols or CpG IDs (max 2 MB)", type=["txt", "csv", "tsv"])
+    up = right.file_uploader("…or upload a .txt / .csv / .tsv file with gene symbols or CpG IDs, or a FASTA file (max 2 MB)",
+                             type=["txt", "csv", "tsv"] + fasta.FASTA_EXTENSIONS,
+                             help="FASTA: genes are read from the record headers, e.g. '>NM_000077.5 ... (CDKN2A), mRNA', "
+                                  "'GN=CDKN2A' (UniProt), 'gene_symbol:CDKN2A' (Ensembl), '[gene=CDKN2A]', '>CDKN2A' or "
+                                  "'>cg04026675'. The sequences themselves are not analysed.")
     chosen = st.multiselect("Cancer types", projects, format_func=data.label, key="gl_cancers")
     st.checkbox("Promoter CpGs only (within ±1.5 kb of a TSS)", key="promoter_only")
     promoter_only = st.session_state["promoter_only"]
-    raw = st.session_state["gl_text"] + " " + (up.getvalue()[:1_000_000].decode("utf-8", errors="ignore") if up else "")
-    genes, bad = parse_entries(raw)
+    sources = [st.session_state["gl_text"], up.getvalue()[:2_000_000].decode("utf-8", errors="ignore") if up else ""]
+    fa_records, fa_unnamed = 0, []
+    for i, src in enumerate(sources):
+        if fasta.is_fasta(src):          # FASTA: use the gene / CpG named in each header, ignore the sequence lines
+            ids, n, unnamed = fasta.parse_fasta(src)
+            sources[i], fa_records, fa_unnamed = " ".join(ids), fa_records + n, fa_unnamed + unnamed
+    genes, bad = parse_entries(" ".join(sources))
     if len(genes) > 500:
         st.warning("Only the first 500 entries are analysed.")
         genes = genes[:500]
@@ -291,6 +307,12 @@ def page_gene_list():
     genes_only = [g for g in genes if not re.fullmatch(r"CG\d+", g)]
     st.caption(f"{len(genes)} unique entries read: {len(genes_only)} genes, {len(cpg_in)} CpG IDs. "
                "Genes are averaged over their CpGs; CpG IDs are analysed individually.")
+    if fa_records:
+        st.caption(f"FASTA: {fa_records} records read; genes and CpG IDs were taken from the headers (sequences are not "
+                   "analysed here; use the 'Your sequence' page for that).")
+    if fa_unnamed:
+        st.caption(f"{len(fa_unnamed)} FASTA records ignored (no gene symbol or CpG ID found in the header):")
+        st.code(", ".join(safe(h, 40) for h in fa_unnamed[:10]) + (" …" if len(fa_unnamed) > 10 else ""), language=None)
     if bad:
         st.caption(f"{len(bad)} entries ignored (not a valid gene symbol or CpG ID):")
         st.code(", ".join(bad[:10]) + (" …" if len(bad) > 10 else ""), language=None)
@@ -348,6 +370,214 @@ def page_gene_list():
         st.download_button("Download all results (CSV)", tab.to_csv(index=False), "gene_list_methylation.csv", "text/csv")
 
 
+# ================================================================ Your sequence
+SEQ_TYPES = ["fa", "fasta", "fas", "fna", "ffn", "frn", "seq", "txt", "gb", "gbk", "genbank", "embl"]
+
+
+@st.cache_data(show_spinner="Analysing the sequence…", max_entries=8)
+def analyse_sequence(seq: str, method: str):
+    pos = sequence.cpg_sites(seq)
+    islands = sequence.cpg_islands(seq, method)
+    in_island = np.zeros(len(pos), bool)
+    for a, b in zip(islands["start"], islands["end"]):
+        in_island |= (pos >= a) & (pos < b)
+    cpgs = pd.DataFrame({"pos": pos, "other_cpgs_within_60bp": sequence.local_density(seq, pos), "in_island": in_island})
+    lookup = data.probe_lookup()
+    probes = sequence.match_probes(seq, pos, lookup[1], lookup[0]) if lookup else None
+    return sequence.summary(seq), sequence.window_profile(seq), islands, cpgs, probes
+
+
+def page_sequence():
+    st.write("Upload or paste **your own DNA sequence**. The app finds every CpG site (where DNA methylation happens in "
+             "human cells), CpG islands, and the CpGs that are measured on the 450K array, so you can see their real "
+             "tumor and normal methylation in TCGA. For each CpG it gives the **expected** methylation in normal tissue "
+             "from its DNA neighbourhood.")
+    st.info("A DNA sequence does not show whether a site *is* methylated in a person: that needs bisulfite sequencing or a "
+            "methylation array. The expected methylation here is a probability learned from TCGA normal lung tissue and "
+            "checked on an independent cohort (see 'How reliable is this?' below).", icon="ℹ️")
+    st.session_state.setdefault("seq_text", "")
+    left, right = st.columns(2)
+    left.text_area("Paste a DNA sequence (FASTA, GenBank, or plain A/C/G/T)", key="seq_text", height=150,
+                   placeholder=">my_region\nGGCGCGGCGGCGGGGAGCAGCATGGAGCCGGCGGCGGGG…")
+    left.button("Use an example: CDKN2A/CDKN2B region (hg38, 32 kb)",
+                on_click=lambda: st.session_state.update(seq_text=data.EXAMPLE_FASTA.read_text()))
+    up = right.file_uploader("…or upload a file (max 2 MB)", type=SEQ_TYPES, key="seq_file",
+                             help="FASTA (.fa, .fasta, .fna …), GenBank (.gb, .gbk) or EMBL flat files, or a plain text "
+                                  "sequence. RNA (U) is read as DNA; ambiguity codes (R, Y, …) count as N.")
+    method_label = right.radio("CpG-island definition", list(sequence.ISLAND_METHODS), key="seq_method")
+    text = up.getvalue().decode("utf-8", errors="ignore") if up else st.session_state["seq_text"]
+    if not text.strip():
+        return
+    records, problems = sequence.read_sequences(text)
+    for name, why in problems:
+        st.warning(f"Record '{safe(name, 40)}' not analysed: {why}.")
+    if not records:
+        return
+    if len(records) > 1:
+        names = [f"{i + 1}. {safe(n, 50)} ({len(s):,} bp)" for i, (n, s) in enumerate(records)]
+        k = names.index(st.selectbox(f"{len(records)} sequences found: choose one", names))
+    else:
+        k = 0
+    name, seq = records[k]
+    if len(seq) < 2 * sequence.CONTEXT + 2:
+        st.warning(f"The sequence is only {len(seq)} bp long. CpG sites are listed, but the expected methylation needs "
+                   f"{sequence.CONTEXT} bp on both sides of a CpG, and CpG islands are at least 200 bp.")
+    summ, profile, islands, cpgs, probes = analyse_sequence(seq, sequence.ISLAND_METHODS[method_label])
+    model = data.sequence_model()
+    predicted = bool(model and model.get("prediction_passed"))
+    if predicted:
+        cpgs = pd.concat([cpgs, sequence.predict(cpgs["other_cpgs_within_60bp"].to_numpy(), model)], axis=1)
+    else:
+        cpgs["call"] = "not predicted"
+    if probes is not None and len(probes):
+        cpgs = cpgs.merge(probes[["pos", "cpg"]].rename(columns={"cpg": "array_cpg"}), on="pos", how="left")
+    else:
+        cpgs["array_cpg"] = np.nan
+
+    st.subheader(safe(name, 80) or "Your sequence")
+    c = st.columns(6)
+    c[0].metric("Length", f"{summ['length']:,} bp", help=f"{summ['n_N']:,} unknown bases (N)" if summ["n_N"] else None)
+    c[1].metric("GC content", f"{summ['gc']:.0%}" if summ["n_bases"] else "–")
+    c[2].metric("CpG sites", f"{summ['n_cpg']:,}", help=f"{summ['cpg_per_100bp']:.1f} per 100 bp" if summ["n_bases"] else None)
+    c[3].metric("CpG obs/exp", f"{summ['obs_exp']:.2f}",
+                help="Observed CpGs ÷ expected from the C and G content. The human genome as a whole is about 0.2–0.25 "
+                     "(methylated CpGs mutate to TpG over evolution); CpG islands are above 0.6.")
+    c[4].metric("CpG islands", len(islands))
+    c[5].metric("Array CpGs", "–" if probes is None else len(probes),
+                help="CpGs measured on the Illumina 450K array, recognised by their genomic context")
+    if summ["n_bases"]:
+        oe = summ["obs_exp"]
+        st.caption("Overall CpG obs/exp " + (f"{oe:.2f} is typical of CpG-depleted bulk DNA, which is mostly methylated "
+                   "in human tissues." if oe < 0.4 else f"{oe:.2f} is high: island-like DNA, usually unmethylated in "
+                   "normal tissue." if oe >= 0.6 else f"{oe:.2f} is between bulk DNA (~0.2) and CpG islands (≥0.6)."))
+    st.plotly_chart(plots.sequence_fig(profile, islands, cpgs, probes if probes is not None else pd.DataFrame(), len(seq)),
+                    width="stretch")
+    st.caption("Top: GC content and CpG observed/expected in 200-bp windows; dotted lines are the island thresholds "
+               "(GC 50%, obs/exp 0.6). Bottom: CpG islands, each CpG coloured by its expected methylation in normal "
+               "tissue, and CpGs measured on the 450K array.")
+
+    t1, t2, t3, t4 = st.tabs(["CpG sites", "CpG islands", "Array CpGs: real TCGA data", "Bisulfite conversion"])
+    with t1:
+        if predicted:
+            counts = cpgs["call"].value_counts()
+            st.write(f"Expected in normal tissue: **{counts.get('likely methylated', 0):,}** likely methylated, "
+                     f"**{counts.get('likely unmethylated', 0):,}** likely unmethylated, "
+                     f"**{counts.get('uncertain', 0):,}** uncertain"
+                     + (f", {counts.get('unknown (sequence end)', 0):,} too close to the sequence end" if counts.get('unknown (sequence end)', 0) else "") + ".")
+        else:
+            st.warning("Expected methylation is not shown: the prediction has not passed its validation "
+                       "(run prepare_sequence.py).")
+        show = cpgs.rename(columns={"pos": "Position", "other_cpgs_within_60bp": "Other CpGs within 60 bp",
+                                    "in_island": "In CpG island", "call": "Expected (normal tissue)",
+                                    "p_methylated": "P(β > 0.7)", "p_unmethylated": "P(β < 0.3)",
+                                    "median_beta": "Typical β", "array_cpg": "450K array CpG"})
+        st.dataframe(show.style.format({"P(β > 0.7)": "{:.0%}", "P(β < 0.3)": "{:.0%}", "Typical β": "{:.2f}",
+                                        "Other CpGs within 60 bp": "{:.0f}"}, na_rep="–"),
+                     hide_index=True, width="stretch", height=320)
+        st.download_button("Download CpG table (CSV)", show.to_csv(index=False), f"{fname(name)}_cpg_sites.csv", "text/csv")
+        st.caption("Positions are 0-based (first base = 0) and give the C of each CpG on the strand you supplied; the same "
+                   "CpG on the other strand is the G at position + 1.")
+    with t2:
+        if islands.empty:
+            st.info("No CpG island in this sequence with the chosen definition.")
+        else:
+            isl = islands.rename(columns={"start": "Start", "end": "End", "length": "Length (bp)", "gc": "GC",
+                                          "obs_exp": "CpG obs/exp", "n_cpg": "CpGs"})
+            st.dataframe(isl.style.format({"GC": "{:.0%}", "CpG obs/exp": "{:.2f}"}), hide_index=True, width="stretch")
+            st.download_button("Download islands (CSV)", isl.to_csv(index=False), f"{fname(name)}_cpg_islands.csv", "text/csv")
+        st.caption("CpG islands are CpG-rich stretches, often at gene promoters. In normal cells most are unmethylated; "
+                   "methylation of a promoter island usually silences the gene, and this is common in cancer "
+                   "(e.g. CDKN2A, MLH1, MGMT).")
+    with t3:
+        page_sequence_array(probes)
+    with t4:
+        st.write("Bisulfite treatment turns unmethylated C into U (read as T) and leaves methylated C unchanged. These are "
+                 "the converted versions of the strand you supplied, as used for designing methylation-specific PCR or "
+                 "bisulfite-sequencing primers.")
+        b1, b2 = st.columns(2)
+        b1.download_button("If every CpG is methylated (FASTA)",
+                           f">{fname(name)}_bisulfite_CpG_methylated\n{sequence.bisulfite(seq, True)}\n",
+                           f"{fname(name)}_bisulfite_methylated.fa", "text/plain")
+        b2.download_button("If nothing is methylated (FASTA)",
+                           f">{fname(name)}_bisulfite_unmethylated\n{sequence.bisulfite(seq, False)}\n",
+                           f"{fname(name)}_bisulfite_unmethylated.fa", "text/plain")
+        st.code(sequence.bisulfite(seq[:120], True) + ("…" if len(seq) > 120 else ""), language=None)
+        st.caption("Preview (first 120 bp, CpGs assumed methylated). Only the supplied strand is converted; the other "
+                   "strand gives a different, non-complementary sequence after bisulfite treatment.")
+
+    with st.expander("How reliable is this?"):
+        if model:
+            h, e = model["tests"]["heldout"], model["tests"]["external"]
+            isl_t, arr_t = model["tests"]["islands"], model["tests"]["array_cpgs"]
+            st.markdown(
+                f"- **CpG sites, GC content, obs/exp:** exact counts.\n"
+                f"- **CpG islands (UCSC method):** compared with the UCSC Genome Browser CpG-island track on "
+                f"{isl_t.get('n_regions', '?')} human gene regions: {isl_t.get('recall', 0):.0%} of UCSC islands found, "
+                f"{isl_t.get('identical_to_the_base', '?')} of {isl_t.get('ucsc_islands', '?')} identical to the base.\n"
+                f"- **Array CpGs:** recognised only if up to 122 bp of genomic context match exactly; on the same regions "
+                f"{arr_t.get('recall', 0):.1%} of array CpGs were found and none at a wrong place. Your sequence must be "
+                f"human; a SNP or sequencing error next to a CpG can prevent a match.\n"
+                f"- **Expected methylation:** learned from {model['n_normal_tcga']} TCGA normal {model['tissue']} samples "
+                f"({model['n_probes']:,} CpGs). On chromosomes held out from learning it separated unmethylated from "
+                f"methylated CpGs with AUC {h['auc']:.2f}; in an independent cohort ({e['gse']}, {e['n_normal']} normal "
+                f"samples) AUC {e['auc']:.2f}, predicted probabilities within {e['max_calibration_error']:.2f} of what "
+                f"was observed. Of the CpGs it called, {e['called_methylated_with_beta_gt_0.5']:.0%} ('methylated') and "
+                f"{e['called_unmethylated_with_beta_lt_0.5']:.0%} ('unmethylated') were right; "
+                f"{1 - e['share_called']:.0%} were left 'uncertain'.\n"
+                f"- **Limits:** this is the typical state in normal {model['tissue']} tissue, not your sample. CpG-poor "
+                f"DNA varies more between tissues than islands do; cancers often methylate islands (see the array CpGs "
+                f"tab for real tumor data). The 450K CpGs used for learning over-represent promoters and genes.")
+        else:
+            st.write("The validation results (validation/sequence_model.json) are missing.")
+
+
+def page_sequence_array(probes):
+    if probes is None:
+        st.info("The probe index is not installed on this server (administrator: run prepare_sequence.py).")
+        return
+    if probes.empty:
+        st.info("None of the CpGs in this sequence is measured on the 450K array (or the sequence is not human).")
+        return
+    ann = data.load_annotation().set_index("cpg")
+    have = [c for c in probes["cpg"] if c in ann.index]
+    st.write(f"**{len(probes)}** CpGs in your sequence are on the 450K array; {len(have)} have data in this app. "
+             f"Their real methylation in tumor and normal tissue (validated cancer types only):")
+    if not have:
+        return
+    if len(have) > 1000:
+        st.caption("Showing the first 1,000.")
+        have = have[:1000]
+    min_delta = st.session_state["min_delta"]
+    rows = []
+    for p in projects:
+        betas = data.get_betas(p, tuple(have))
+        if betas.empty:
+            continue
+        res, nt, nn = stats.compare(betas, data.analysis_samples(p))
+        res["cancer"], res["n_tumor"], res["n_normal"] = p, nt, nn
+        rows.append(res.reset_index(names="cpg"))
+    if not rows:
+        st.info("No data for these CpGs in the available cancer types.")
+        return
+    long = pd.concat(rows, ignore_index=True).merge(probes[["cpg", "pos"]], on="cpg")
+    sig = long["fdr"] < 0.05
+    long["Call"] = np.where(long["fdr"].isna(), "–", np.where(sig & (long["delta"] >= min_delta), "Hyper in tumor",
+                            np.where(sig & (long["delta"] <= -min_delta), "Hypo in tumor", "Not meaningful")))
+    long["genes"] = ann.loc[long["cpg"], "genes"].fillna("").map(
+        lambda g: ";".join(x for x in g.split(";") if x and not x.startswith("ENSG"))).to_numpy()
+    tab = long.sort_values(["pos", "cancer"])[["pos", "cpg", "genes", "cancer", "mean_normal", "mean_tumor", "delta",
+                                               "fdr", "Call", "n_normal", "n_tumor"]]
+    tab = tab.rename(columns={"pos": "Position", "cpg": "CpG", "cancer": "Cancer", "mean_normal": "mean β normal",
+                              "mean_tumor": "mean β tumor", "delta": "Δβ", "fdr": "FDR"})
+    st.dataframe(fmt_table(tab), hide_index=True, width="stretch", height=320)
+    st.caption(f"Call: FDR < 0.05 and |Δβ| ≥ {min_delta:.2f} (threshold set in the Explorer). Only externally validated "
+               "cancer types are shown; where only tumor levels are validated, normal values are hidden (Validation page).")
+    c1, c2 = st.columns(2)
+    c1.download_button("Download (CSV)", tab.to_csv(index=False), "sequence_array_cpgs.csv", "text/csv")
+    c2.button("Open these CpGs in the Explorer", on_click=goto, args=("Explorer",),
+              kwargs={"query": ", ".join(have[:50]), "promoter_only": False})
+
+
 # ================================================================ Validation
 def page_validation():
     st.markdown("""
@@ -380,6 +610,36 @@ In that case only tumor values are shown for the cancer type.
                "cohorts differ in processing and in the kind of 'normal' tissue from TCGA; passing means 'consistent with an "
                "independent study', not 'proven'.")
 
+    st.subheader("Sequence analysis ('Your sequence' page)")
+    model = data.sequence_model()
+    if not model:
+        st.info("Not run yet (prepare_sequence.py).")
+        return
+    t, c = model["tests"], model["criteria"]
+    yn = lambda ok: "PASS" if ok else ("not run" if ok is None else "FAIL")  # noqa: E731
+    rows = [
+        {"Check": "Expected methylation: held-out chromosomes", "Against": f"TCGA normal {model['tissue']}, even chromosomes + X",
+         "Criteria": f"AUC ≥ {c['auc_min']}, calibration error ≤ {c['calibration_error_max']}",
+         "Result": f"AUC {t['heldout']['auc']:.3f}, error {t['heldout']['max_calibration_error']:.3f}", "": yn(t["heldout"]["passed"])},
+        {"Check": "Expected methylation: independent cohort", "Against": f"{t['external']['gse']} ({t['external']['n_normal']} normal)",
+         "Criteria": f"AUC ≥ {c['auc_min']}, calibration error ≤ {c['calibration_error_max']}",
+         "Result": f"AUC {t['external']['auc']:.3f}, error {t['external']['max_calibration_error']:.3f}", "": yn(t["external"]["passed"])},
+        {"Check": "CpG islands (UCSC method)", "Against": f"UCSC hg38 CpG-island track, {t['islands'].get('n_regions', '–')} gene regions",
+         "Criteria": f"≥ {c['island_recall_min']:.0%} of UCSC islands found, ≥ {c.get('island_precision_min', 0):.0%} of ours confirmed",
+         "Result": (f"{t['islands']['recall']:.0%} found, {t['islands']['share_of_ours_overlapping_ucsc']:.0%} confirmed, "
+                    f"{t['islands']['identical_to_the_base']}/{t['islands']['ucsc_islands']} identical") if "recall" in t["islands"] else "–",
+         "": yn(t["islands"]["passed"])},
+        {"Check": "Recognising 450K array CpGs", "Against": "Array annotation (hg38 positions), same regions",
+         "Criteria": f"≥ {c['array_cpg_recall_min']:.0%} found, none at a wrong position",
+         "Result": (f"{t['array_cpgs']['found']}/{t['array_cpgs']['array_cpgs']} found, {t['array_cpgs']['wrong_position']} wrong")
+         if "found" in t["array_cpgs"] else "–", "": yn(t["array_cpgs"]["passed"])},
+    ]
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    st.caption(f"Run {model['date']}. Criteria fixed before the results were seen, except the island check: a first "
+               "sliding-window island finder called many extra small islands, so the UCSC algorithm was implemented "
+               "and the criteria set before testing it on all regions. Expected methylation describes normal "
+               f"{model['tissue']} tissue and is shown only if both of its checks pass.")
+
 
 # ================================================================ Methods
 def page_methods():
@@ -396,6 +656,16 @@ def page_methods():
   *meaningful* only if FDR < 0.05 **and** |Δβ| ≥ the chosen threshold (default 0.1), because with hundreds of samples tiny
   differences become "significant".
 - Many cancers methylate a gene in only a subset of tumors, so the table also shows the % of samples with β > 0.3.
+
+### Your sequence
+- CpG sites: every C followed by G (0-based position of the C). CpG observed/expected = CpGs × length ÷ (C × G).
+- CpG islands: UCSC Genome Browser algorithm (each CpG +17, other bases −1; maximal-scoring segments ≥ 200 bp with
+  GC ≥ 50% and obs/exp > 0.6), or Takai & Jones (2002): 200-bp windows with GC ≥ 55% and obs/exp ≥ 0.65, islands ≥ 500 bp.
+- Array CpGs: recognised by the 42 bp around the CpG and confirmed with up to 122 bp of context from the Illumina
+  450K manifest (either strand); their tumor/normal values are the TCGA data used everywhere in the app.
+- Expected methylation: the number of other CpGs within 60 bp predicts how methylated a CpG typically is
+  (CpG-dense DNA is protected from methylation; Bird 1986, Weber et al. 2007). Probabilities of β < 0.3 and β > 0.7 per
+  density class come from TCGA normal lung; a call is made when one state has probability ≥ 0.6, otherwise 'uncertain'.
 
 ### Limitations
 - Positions are 0-based hg38 coordinates (add 1 for UCSC/1-based).
@@ -416,7 +686,7 @@ if data.is_demo():
     st.warning("**DEVELOPMENT MODE – SYNTHETIC DEMO DATA.** Random numbers with no biological meaning.", icon="⚠️")
 page = st.segmented_control("Navigation", PAGES, key="page", default="About", label_visibility="collapsed") or "About"
 {"About": page_about, "Explorer": page_explorer, "Compare cancers": page_compare, "Gene list": page_gene_list,
- "Validation": page_validation, "Methods": page_methods}[page]()
+ "Your sequence": page_sequence, "Validation": page_validation, "Methods": page_methods}[page]()
 st.divider()
 st.caption("Research use only — not for diagnosis or treatment decisions. Data: TCGA via the NCI Genomic Data Commons; "
            "probe annotation: Zhou, Laird & Shen (2017).")

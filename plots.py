@@ -109,3 +109,46 @@ def volcano(df: pd.DataFrame, min_delta=0.1):
     fig.add_vline(x=-min_delta, line_dash="dash", line_color="#9AA7AD")
     fig.update_layout(xaxis_title="Δβ (tumor − normal)", height=460, margin=dict(t=20), legend_title=None)
     return fig
+
+
+CALL_COLORS = {"likely methylated": "#B45309", "likely unmethylated": "#0F766E", "uncertain": "#9AA7AD",
+               "unknown (sequence end)": "#D5DCDF", "not predicted": "#9AA7AD"}
+
+
+def sequence_fig(profile: pd.DataFrame, islands: pd.DataFrame, cpgs: pd.DataFrame, probes: pd.DataFrame, length: int):
+    """Top: GC content and CpG observed/expected in sliding windows (with the island thresholds).
+    Bottom: CpG islands, every CpG coloured by expected methylation, and CpGs measured on the 450K array."""
+    from plotly.subplots import make_subplots
+    fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.55, 0.45], vertical_spacing=0.06)
+    if len(profile):
+        fig.add_trace(go.Scatter(x=profile["pos"], y=profile["gc"], name="GC content", line=dict(color="#64748B"),
+                                 hovertemplate="position %{x:,}<br>GC %{y:.0%}<extra></extra>"), row=1, col=1)
+        fig.add_trace(go.Scatter(x=profile["pos"], y=profile["obs_exp"], name="CpG observed/expected",
+                                 line=dict(color="#0F766E"),
+                                 hovertemplate="position %{x:,}<br>CpG obs/exp %{y:.2f}<extra></extra>"), row=1, col=1)
+        fig.add_hline(y=0.6, line_dash="dot", line_color="#0F766E", row=1, col=1)
+        fig.add_hline(y=0.5, line_dash="dot", line_color="#64748B", row=1, col=1)
+    for a, b in zip(islands.get("start", []), islands.get("end", [])):
+        fig.add_shape(type="rect", x0=a, x1=b, y0=2.6, y1=3.4, fillcolor="#0F766E", opacity=0.35, line_width=0, row=2, col=1)
+    if len(islands):
+        fig.add_trace(go.Scatter(x=(islands["start"] + islands["end"]) / 2, y=[3] * len(islands), mode="markers",
+                                 marker=dict(size=1, color="#0F766E"), name="CpG island", showlegend=False,
+                                 customdata=np.c_[islands["start"], islands["end"], islands["length"]],
+                                 hovertemplate="CpG island %{customdata[0]:,}–%{customdata[1]:,} "
+                                               "(%{customdata[2]:,} bp)<extra></extra>"), row=2, col=1)
+    for call, col in CALL_COLORS.items():
+        d = cpgs[cpgs["call"] == call]
+        if len(d):
+            fig.add_trace(go.Scattergl(x=d["pos"], y=[2] * len(d), mode="markers", name=f"CpG: {call}",
+                                       marker=dict(symbol="line-ns-open", size=14, color=col, line=dict(width=1.5)),
+                                       hovertemplate="CpG at %{x:,}<extra>" + call + "</extra>"), row=2, col=1)
+    if len(probes):
+        fig.add_trace(go.Scatter(x=probes["pos"], y=[1] * len(probes), mode="markers", name="On the 450K array",
+                                 marker=dict(symbol="diamond", size=8, color="#1F2937"), text=probes["cpg"],
+                                 hovertemplate="%{text} at %{x:,}<extra>450K array CpG</extra>"), row=2, col=1)
+    fig.update_yaxes(title_text="fraction / ratio", rangemode="tozero", row=1, col=1)
+    fig.update_yaxes(tickvals=[1, 2, 3], ticktext=["Array CpGs", "CpG sites", "CpG islands"], range=[0.4, 3.6],
+                     showgrid=False, row=2, col=1)
+    fig.update_xaxes(title_text="Position in your sequence (bp)", range=[0, length], row=2, col=1)
+    fig.update_layout(height=520, margin=dict(t=20), legend=dict(orientation="h", y=-0.25), hovermode="closest")
+    return fig

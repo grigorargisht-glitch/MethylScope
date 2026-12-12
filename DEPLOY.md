@@ -5,7 +5,8 @@
 - [ ] The Validation page lists only PASS runs; cancer types without a PASS are not shown (this is automatic).
 - [ ] `METHYLSCOPE_DEMO` and `METHYLSCOPE_SHOW_UNVALIDATED` are NOT set on the server (the public site must never show synthetic or unvalidated data).
 - [ ] `python tests/validate.py` passes.
-- [ ] Set your project name: environment variable `APP_NAME` (default "MethylScope").
+- [ ] `python prepare_sequence.py` was run (Sequence page: `data/tcga/probe_context.parquet` and `validation/sequence_model.json`); it adds ~250 MB RAM when the page is first used.
+- [ ] Set your project name: environment variable `APP_NAME` (default "LocusLabus").
 
 ## 1. Try it locally exactly as visitors will see it
     pip install -r requirements.txt

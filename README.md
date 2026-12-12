@@ -1,4 +1,4 @@
-# MethylScope – cancer DNA methylation explorer (prototype)
+# LocusLabus – cancer DNA methylation explorer (prototype)
 
 Open-source Streamlit app to compare DNA methylation of genes in tumor vs normal tissue across TCGA cancer types
 (Illumina 450K, hg38). **Rule: a cancer type or result is offered only if it has been checked against an independent cohort.**
@@ -7,7 +7,12 @@ Open-source Streamlit app to compare DNA methylation of genes in tumor vs normal
 - **Explorer**: gene/CpG search → box plot, methylation along the gene, sample heatmap, distribution, CpG table (CSV).
   CpGs are *called* hyper/hypo only if FDR < 0.05 **and** |Δβ| ≥ a threshold you choose (default 0.1).
 - **Pan-cancer**: one gene across validated cancer types.
-- **Gene list**: paste/upload your own genes and/or CpG IDs → heatmap across cancers, volcano plot, results table (CSV).
+- **Gene list**: paste/upload your own genes and/or CpG IDs, or a FASTA file (genes are read from the headers; sequences are not analysed) → heatmap across cancers, volcano plot, results table (CSV).
+- **Your sequence**: upload or paste a DNA sequence (FASTA, GenBank/EMBL or plain) → every CpG site, CpG islands
+  (UCSC Genome Browser algorithm, or Takai & Jones 2002), GC and CpG observed/expected profiles, the **expected**
+  methylation of each CpG in normal tissue (from its local CpG density; validated, see below), the CpGs measured on the
+  450K array with their real TCGA tumor/normal values, and bisulfite-converted sequences for primer design.
+  A sequence cannot show whether a site *is* methylated in a person; the page says so.
 - **Validation**: which cancer types were checked, against which cohort, with which result.
 - Removed because they cannot be checked externally: survival analysis (see `experimental/`).
 
@@ -26,6 +31,19 @@ It never shows synthetic data on its own: without real data it shows an error. F
 GDC beta files contain only probe IDs and values; gene annotation (Zhou lab HM450 hg38, GENCODE v41) is downloaded once from
 GitHub (or pass `--annotation FILE`). Downloads resume: finished cancer types are skipped; use `--threads 2` on flaky connections.
 **Loaded cancer types stay hidden in the app until they are validated.**
+
+## Sequence page setup
+    python prepare_sequence.py      # once, after prepare_tcga.py; needs internet
+Downloads the Illumina 450K manifest (~200 MB) into data/tcga/, writes data/tcga/probe_context.parquet, and runs the
+checks below, writing validation/sequence_model.json. The page works without it (CpG sites and islands), but then shows
+no array CpGs and no expected methylation.
+
+| Check | Against | Result (2026-12-10) |
+|---|---|---|
+| Expected methylation, held-out chromosomes | TCGA normal lung (74), even chromosomes + X | AUC 0.83, calibration error 0.02 |
+| Expected methylation, independent cohort | GSE56044 (12 normal lung) | AUC 0.82, calibration error 0.02 |
+| CpG islands (UCSC method) | UCSC hg38 CpG-island track, 20 gene regions | 55/56 found, 54 identical to the base, 95% of ours confirmed |
+| Recognising 450K CpGs | array annotation, same regions | 1030/1036 found, 0 at a wrong position |
 
 ## Validation
 **Policy.** Results are shown only for cancer types whose tumor-vs-normal differences (or, if no normals exist externally,

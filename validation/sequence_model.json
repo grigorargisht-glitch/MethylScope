@@ -1,0 +1,524 @@
+{
+ "date": "2026-12-10",
+ "tissue": "lung",
+ "projects": [
+  "LUAD",
+  "LUSC"
+ ],
+ "n_normal_tcga": 74,
+ "n_probes": 371954,
+ "context_bp": 60,
+ "low": 0.3,
+ "high": 0.7,
+ "call_threshold": 0.6,
+ "criteria": {
+  "auc_min": 0.75,
+  "calibration_error_max": 0.1,
+  "min_bin_n": 500,
+  "island_recall_min": 0.9,
+  "island_precision_min": 0.8,
+  "array_cpg_recall_min": 0.95
+ },
+ "bins": [
+  {
+   "min": 0,
+   "max": 0,
+   "n": 44413,
+   "median": 0.8298,
+   "q25": 0.6361,
+   "q75": 0.91,
+   "p_low": 0.0718,
+   "p_high": 0.6881
+  },
+  {
+   "min": 1,
+   "max": 1,
+   "n": 46352,
+   "median": 0.8041,
+   "q25": 0.5555,
+   "q75": 0.9071,
+   "p_low": 0.1246,
+   "p_high": 0.6321
+  },
+  {
+   "min": 2,
+   "max": 2,
+   "n": 36857,
+   "median": 0.7462,
+   "q25": 0.4007,
+   "q75": 0.8962,
+   "p_low": 0.207,
+   "p_high": 0.5461
+  },
+  {
+   "min": 3,
+   "max": 3,
+   "n": 31445,
+   "median": 0.6588,
+   "q25": 0.1838,
+   "q75": 0.8832,
+   "p_low": 0.3074,
+   "p_high": 0.4693
+  },
+  {
+   "min": 4,
+   "max": 4,
+   "n": 29640,
+   "median": 0.5762,
+   "q25": 0.1051,
+   "q75": 0.8806,
+   "p_low": 0.3821,
+   "p_high": 0.431
+  },
+  {
+   "min": 5,
+   "max": 5,
+   "n": 28925,
+   "median": 0.452,
+   "q25": 0.0745,
+   "q75": 0.8776,
+   "p_low": 0.4482,
+   "p_high": 0.3953
+  },
+  {
+   "min": 6,
+   "max": 6,
+   "n": 27370,
+   "median": 0.288,
+   "q25": 0.0604,
+   "q75": 0.8769,
+   "p_low": 0.5043,
+   "p_high": 0.3688
+  },
+  {
+   "min": 7,
+   "max": 8,
+   "n": 44798,
+   "median": 0.1273,
+   "q25": 0.0442,
+   "q75": 0.8282,
+   "p_low": 0.6003,
+   "p_high": 0.2988
+  },
+  {
+   "min": 9,
+   "max": 10,
+   "n": 31739,
+   "median": 0.0603,
+   "q25": 0.0265,
+   "q75": 0.3009,
+   "p_low": 0.7498,
+   "p_high": 0.1797
+  },
+  {
+   "min": 11,
+   "max": 13,
+   "n": 29664,
+   "median": 0.0348,
+   "q25": 0.0173,
+   "q75": 0.0903,
+   "p_low": 0.8811,
+   "p_high": 0.0754
+  },
+  {
+   "min": 14,
+   "max": null,
+   "n": 20751,
+   "median": 0.0208,
+   "q25": 0.015,
+   "q75": 0.0474,
+   "p_low": 0.9522,
+   "p_high": 0.0222
+  }
+ ],
+ "tests": {
+  "heldout": {
+   "name": "held-out chromosomes (calibrate odd, test even+X)",
+   "n_probes": 178005,
+   "auc": 0.827,
+   "max_calibration_error": 0.019,
+   "share_called": 0.465,
+   "called_methylated_with_beta_gt_0.5": 0.815,
+   "called_unmethylated_with_beta_lt_0.5": 0.885,
+   "observed_bins": [
+    {
+     "min": 0,
+     "n": 21438,
+     "median": 0.8331,
+     "p_low": 0.0728,
+     "p_high": 0.692
+    },
+    {
+     "min": 1,
+     "n": 22334,
+     "median": 0.811,
+     "p_low": 0.1284,
+     "p_high": 0.6405
+    },
+    {
+     "min": 2,
+     "n": 17715,
+     "median": 0.7556,
+     "p_low": 0.2079,
+     "p_high": 0.5541
+    },
+    {
+     "min": 3,
+     "n": 15119,
+     "median": 0.6696,
+     "p_low": 0.3037,
+     "p_high": 0.4776
+    },
+    {
+     "min": 4,
+     "n": 14331,
+     "median": 0.5852,
+     "p_low": 0.382,
+     "p_high": 0.4402
+    },
+    {
+     "min": 5,
+     "n": 13951,
+     "median": 0.4659,
+     "p_low": 0.4456,
+     "p_high": 0.4051
+    },
+    {
+     "min": 6,
+     "n": 13074,
+     "median": 0.2907,
+     "p_low": 0.5037,
+     "p_high": 0.3741
+    },
+    {
+     "min": 7,
+     "n": 20976,
+     "median": 0.137,
+     "p_low": 0.603,
+     "p_high": 0.303
+    },
+    {
+     "min": 9,
+     "n": 14846,
+     "median": 0.064,
+     "p_low": 0.7599,
+     "p_high": 0.1739
+    },
+    {
+     "min": 11,
+     "n": 14180,
+     "median": 0.036,
+     "p_low": 0.8872,
+     "p_high": 0.0687
+    },
+    {
+     "min": 14,
+     "n": 10041,
+     "median": 0.0213,
+     "p_low": 0.9564,
+     "p_high": 0.0193
+    }
+   ],
+   "passed": true
+  },
+  "external": {
+   "name": "GSE56044 normals (independent cohort)",
+   "n_probes": 371954,
+   "auc": 0.817,
+   "max_calibration_error": 0.02,
+   "share_called": 0.585,
+   "called_methylated_with_beta_gt_0.5": 0.8,
+   "called_unmethylated_with_beta_lt_0.5": 0.794,
+   "observed_bins": [
+    {
+     "min": 0,
+     "n": 44413,
+     "median": 0.8393,
+     "p_low": 0.0814,
+     "p_high": 0.6702
+    },
+    {
+     "min": 1,
+     "n": 46352,
+     "median": 0.8121,
+     "p_low": 0.1341,
+     "p_high": 0.625
+    },
+    {
+     "min": 2,
+     "n": 36857,
+     "median": 0.7505,
+     "p_low": 0.2147,
+     "p_high": 0.5452
+    },
+    {
+     "min": 3,
+     "n": 31445,
+     "median": 0.6567,
+     "p_low": 0.3131,
+     "p_high": 0.4717
+    },
+    {
+     "min": 4,
+     "n": 29640,
+     "median": 0.5752,
+     "p_low": 0.383,
+     "p_high": 0.4349
+    },
+    {
+     "min": 5,
+     "n": 28925,
+     "median": 0.449,
+     "p_low": 0.4462,
+     "p_high": 0.3993
+    },
+    {
+     "min": 6,
+     "n": 27370,
+     "median": 0.3025,
+     "p_low": 0.4988,
+     "p_high": 0.372
+    },
+    {
+     "min": 7,
+     "n": 44798,
+     "median": 0.1136,
+     "p_low": 0.5901,
+     "p_high": 0.3024
+    },
+    {
+     "min": 9,
+     "n": 31739,
+     "median": 0.0329,
+     "p_low": 0.7351,
+     "p_high": 0.1826
+    },
+    {
+     "min": 11,
+     "n": 29664,
+     "median": 0.013,
+     "p_low": 0.8649,
+     "p_high": 0.0767
+    },
+    {
+     "min": 14,
+     "n": 20751,
+     "median": 0.0059,
+     "p_low": 0.9323,
+     "p_high": 0.023
+    }
+   ],
+   "passed": true,
+   "gse": "GSE56044",
+   "n_normal": 12
+  },
+  "islands": {
+   "method": "ucsc",
+   "reference": "UCSC cpgIslandExtUnmasked (hg38)",
+   "n_regions": 20,
+   "bp": 1127570,
+   "ucsc_islands": 56,
+   "our_islands": 58,
+   "recall": 0.982,
+   "share_of_ours_overlapping_ucsc": 0.948,
+   "identical_to_the_base": 54,
+   "share_of_our_island_bp_in_ucsc": 0.978,
+   "masked_track": {
+    "ucsc_islands": 53,
+    "recall": 0.868,
+    "share_of_our_island_bp_in_ucsc": 0.973
+   },
+   "passed": true,
+   "regions": [
+    {
+     "gene": "CDKN2A",
+     "region": "chr9:21966233-21998207",
+     "ucsc_islands": 6,
+     "found_masked": 4,
+     "found_unmasked": 6,
+     "array_cpgs": 9,
+     "array_cpgs_found": 9
+    },
+    {
+     "gene": "MGMT",
+     "region": "chr10:129463697-129563697",
+     "ucsc_islands": 1,
+     "found_masked": 1,
+     "found_unmasked": 1,
+     "array_cpgs": 86,
+     "array_cpgs_found": 86
+    },
+    {
+     "gene": "SHOX2",
+     "region": "chr3:158094020-158109406",
+     "ucsc_islands": 5,
+     "found_masked": 4,
+     "found_unmasked": 5,
+     "array_cpgs": 36,
+     "array_cpgs_found": 36
+    },
+    {
+     "gene": "GSTP1",
+     "region": "chr11:67580681-67588502",
+     "ucsc_islands": 1,
+     "found_masked": 1,
+     "found_unmasked": 1,
+     "array_cpgs": 16,
+     "array_cpgs_found": 15
+    },
+    {
+     "gene": "MLH1",
+     "region": "chr3:36989881-37052701",
+     "ucsc_islands": 1,
+     "found_masked": 1,
+     "found_unmasked": 1,
+     "array_cpgs": 50,
+     "array_cpgs_found": 50
+    },
+    {
+     "gene": "RASSF1",
+     "region": "chr3:50327909-50343902",
+     "ucsc_islands": 2,
+     "found_masked": 2,
+     "found_unmasked": 2,
+     "array_cpgs": 67,
+     "array_cpgs_found": 67
+    },
+    {
+     "gene": "APC",
+     "region": "chr5:112704149-112804149",
+     "ucsc_islands": 1,
+     "found_masked": 1,
+     "found_unmasked": 1,
+     "array_cpgs": 39,
+     "array_cpgs_found": 39
+    },
+    {
+     "gene": "CDH1",
+     "region": "chr16:68734709-68834709",
+     "ucsc_islands": 2,
+     "found_masked": 1,
+     "found_unmasked": 2,
+     "array_cpgs": 21,
+     "array_cpgs_found": 21
+    },
+    {
+     "gene": "BRCA1",
+     "region": "chr17:43042350-43142350",
+     "ucsc_islands": 2,
+     "found_masked": 1,
+     "found_unmasked": 2,
+     "array_cpgs": 57,
+     "array_cpgs_found": 56
+    },
+    {
+     "gene": "VIM",
+     "region": "chr10:17225274-17237756",
+     "ucsc_islands": 1,
+     "found_masked": 1,
+     "found_unmasked": 1,
+     "array_cpgs": 30,
+     "array_cpgs_found": 30
+    },
+    {
+     "gene": "SEPTIN9",
+     "region": "chr17:77277986-77377986",
+     "ucsc_islands": 4,
+     "found_masked": 2,
+     "found_unmasked": 4,
+     "array_cpgs": 83,
+     "array_cpgs_found": 83
+    },
+    {
+     "gene": "TERT",
+     "region": "chr5:1251717-1297891",
+     "ucsc_islands": 9,
+     "found_masked": 9,
+     "found_unmasked": 9,
+     "array_cpgs": 101,
+     "array_cpgs_found": 101
+    },
+    {
+     "gene": "HOXA9",
+     "region": "chr7:27160724-27177990",
+     "ucsc_islands": 3,
+     "found_masked": 3,
+     "found_unmasked": 3,
+     "array_cpgs": 67,
+     "array_cpgs_found": 67
+    },
+    {
+     "gene": "DAPK1",
+     "region": "chr9:87495185-87595185",
+     "ucsc_islands": 2,
+     "found_masked": 1,
+     "found_unmasked": 2,
+     "array_cpgs": 21,
+     "array_cpgs_found": 19
+    },
+    {
+     "gene": "PAX6",
+     "region": "chr11:31785381-31821314",
+     "ucsc_islands": 4,
+     "found_masked": 4,
+     "found_unmasked": 3,
+     "array_cpgs": 113,
+     "array_cpgs_found": 111
+    },
+    {
+     "gene": "SOX17",
+     "region": "chr8:54455631-54462008",
+     "ucsc_islands": 1,
+     "found_masked": 1,
+     "found_unmasked": 1,
+     "array_cpgs": 18,
+     "array_cpgs_found": 18
+    },
+    {
+     "gene": "TP53",
+     "region": "chr17:7667072-7690628",
+     "ucsc_islands": 3,
+     "found_masked": 2,
+     "found_unmasked": 3,
+     "array_cpgs": 39,
+     "array_cpgs_found": 39
+    },
+    {
+     "gene": "PTEN",
+     "region": "chr10:87859661-87959661",
+     "ucsc_islands": 2,
+     "found_masked": 1,
+     "found_unmasked": 2,
+     "array_cpgs": 65,
+     "array_cpgs_found": 65
+    },
+    {
+     "gene": "RB1",
+     "region": "chr13:48300466-48400466",
+     "ucsc_islands": 3,
+     "found_masked": 3,
+     "found_unmasked": 3,
+     "array_cpgs": 49,
+     "array_cpgs_found": 49
+    },
+    {
+     "gene": "WT1",
+     "region": "chr11:32386543-32438331",
+     "ucsc_islands": 3,
+     "found_masked": 3,
+     "found_unmasked": 3,
+     "array_cpgs": 69,
+     "array_cpgs_found": 69
+    }
+   ]
+  },
+  "array_cpgs": {
+   "array_cpgs": 1036,
+   "found": 1030,
+   "recall": 0.9942,
+   "wrong_position": 0,
+   "passed": true
+  }
+ },
+ "prediction_passed": true
+}

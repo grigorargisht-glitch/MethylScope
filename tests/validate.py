@@ -1,4 +1,4 @@
-"""Validation suite for MethylScope. Run:  python tests/validate.py
+"""Validation suite for LocusLabus. Run:  python tests/validate.py
 Checks (1) statistics vs independent implementations, (2) calibration on null data, (3) recovery of planted
 effects through the real app code path, (4) survival analysis vs known hazard ratios, (5) GDC parsing robustness.
 Uses simulated data with known ground truth; it does NOT replace validation on real TCGA data."""
@@ -237,6 +237,35 @@ sx = smps["AAA"]
 man_c = raw["AAA"].loc[one_cpg, sx.index[sx.group == "Tumor"]].mean() - raw["AAA"].loc[one_cpg, sx.index[sx.group == "Normal"]].mean()
 check("Gene list: CpG IDs analysed individually (Δβ matches raw data) and unknown CpG reported missing",
       len(rc) == 1 and abs(rc.delta.iloc[0] - man_c) < 1e-5 and "cg99999999" in miss_c, f"Δβ app {rc.delta.iloc[0]:+.4f} vs manual {man_c:+.4f}")
+fa_txt = (">sp|P0|X_HUMAN Planted OS=Homo sapiens GN=G_UP PE=1\nMEPAAGSSMEPSADWLATAAARGRVEEVRALLEAG\n"
+          f">{one_cpg} probe\nACGTCGCGTTACG\n>seq7 no gene here\nACGT\n>x gene_symbol:G_DOWN\nACGT\n")
+next(t for t in at.text_area if t.label.startswith("Paste")).set_value(fa_txt).run()
+next(b for b in at.button if b.label == "Analyse gene list").click().run()
+lf, miss_f = at.session_state["gl"]
+cap_f = " ".join(c.value for c in at.caption)
+check("FASTA: pasted FASTA is read from headers (GN=, gene_symbol:, CpG ID); sequence lines are not taken as genes",
+      set(lf.gene) == {"G_UP", "G_DOWN", one_cpg} and not miss_f and "4 records read" in cap_f and "seq7" in " ".join(c.value for c in at.code),
+      f"genes {sorted(set(lf.gene))}, missing {miss_f}")
+rf = lf.set_index(["gene", "cancer"])
+check("FASTA: results identical to typing the same genes", abs(rf.loc[("G_UP", "AAA"), "delta"] - L.loc[("G_UP", "AAA"), "delta"]) < 1e-12)
+
+# Your sequence page, end to end (planted data has no probe index; prediction first without, then with a model file)
+import shutil  # noqa: E402
+
+goto("Your sequence")
+next(b for b in at.button if b.label.startswith("Use an example")).click().run()
+met = {m.label: m.value for m in at.metric}
+warn_txt = " ".join(w.value for w in at.warning)
+info_txt = " ".join(i.value for i in at.info)
+check("SEQUENCE page: example runs; 738 CpGs and 6 islands; without a validated model NO methylation prediction is shown",
+      not at.exception and met.get("CpG sites") == "738" and met.get("CpG islands") == "6"
+      and "not shown" in warn_txt and "probe index is not installed" in info_txt, f"{met} {[e.value for e in at.exception]}")
+shutil.copy(ROOT / "validation" / "sequence_model.json", TMP / "sequence_model.json")
+at.run()
+md_txt = " ".join(m.value for m in at.markdown)
+check("SEQUENCE page: with the validated model, CpGs get expected-methylation calls",
+      not at.exception and "likely methylated" in md_txt and "likely unmethylated" in md_txt, md_txt[-200:])
+goto("Gene list")
 next(t for t in at.text_area if t.label.startswith("Paste")).set_value(genes_txt).run()
 next(b for b in at.button if b.label == "Analyse gene list").click().run()
 next(c for c in at.checkbox if c.label.startswith("Promoter")).uncheck().run()
@@ -521,6 +550,87 @@ def flaky(url, timeout=0):
 
 PT.requests.get = flaky
 check("Downloader survives repeated connection resets (retries with backoff)", PT.fetch_bytes("abc") == b"cg00000001\t0.5\n" and calls["abc"] == 4)
+
+# ---------------------------------------------------------------- 7b. FASTA header parsing
+import fasta  # noqa: E402
+
+FA = """>NM_000077.5 Homo sapiens cyclin dependent kinase inhibitor 2A (CDKN2A), transcript variant 1, mRNA
+ATGGAGCCGGCGGCGGGGAGCAGCATGGAGCCTTCGGCTGACTGGCTGGCCACGGCCGCGGCCCGG
+>sp|P42771|CDN2A_HUMAN Cyclin-dependent kinase inhibitor 2A OS=Homo sapiens OX=9606 GN=CDKN2A PE=1 SV=2
+MEPAAGSSMEPSADWLATAAARGRVEEVRALLEAG
+>ENST00000310581.10 cdna chromosome:GRCh38:5:1253167:1295068:-1 gene:ENSG00000164362.20 gene_symbol:TERT
+>lcl|NC_000004.12_cds_NP_001240.1_1 [gene=SHOX2] [protein=short stature homeobox 2]
+
+>cg04026675 450K probe
+>MGMT
+>seq1 unnamed
+>NM_005228.5
+>chr9:21967752-21995301 (hg38)
+"""
+fa_ids, fa_n, fa_bad = fasta.parse_fasta(FA)
+check("FASTA parser: RefSeq, UniProt, Ensembl, NCBI [gene=], CpG ID and bare-symbol headers; duplicates merged; "
+      "accessions, 'seq1' and '(hg38)' not taken as genes",
+      fa_ids == ["CDKN2A", "TERT", "SHOX2", "cg04026675", "MGMT"] and fa_n == 9
+      and fa_bad == ["seq1", "NM_005228.5", "chr9:21967752-21995301"], f"{fa_ids} {fa_n} {fa_bad}")
+check("FASTA detection: header first line yes; gene list or empty text no",
+      fasta.is_fasta("\n  >x\nACGT") and not fasta.is_fasta("CDKN2A SHOX2") and not fasta.is_fasta(""))
+
+# ---------------------------------------------------------------- 7c. sequence analysis (sequence.py), offline
+import json  # noqa: E402
+
+import sequence as sq  # noqa: E402
+
+recs, probs = sq.read_sequences(">a first\nACGT CGNN\n12 acgu\n>b\nGGCG\n>prot\nMEPAAGSSMEPSADWLATAAARGRVEEVRALLEAGALPNAPNSYGRRPIQ\n")
+check("SEQ reading: FASTA records, lower case, RNA U->T, digits/spaces removed; protein rejected",
+      recs == [("a first", "ACGTCGNNACGT"), ("b", "GGCG")] and len(probs) == 1 and "protein" in probs[0][1], f"{recs} {probs}")
+gb = "LOCUS       TEST1  12 bp DNA\nFEATURES\nORIGIN\n        1 acgtcgacgt cg\n//\n"
+check("SEQ reading: GenBank ORIGIN section and plain sequence",
+      sq.read_sequences(gb)[0] == [("TEST1", "ACGTCGACGTCG")] and sq.read_sequences("acg tcg\n")[0] == [("sequence", "ACGTCG")])
+check("SEQ: CpG positions are the C of each CG (0-based), CGCG gives two", list(sq.cpg_sites("ACGTTCGCGA")) == [1, 5, 7])
+sm = sq.summary("CGCGAATT")
+check("SEQ: summary (GC, CpG count, obs/exp = CpG × L / (C × G))", sm["n_cpg"] == 2 and abs(sm["gc"] - 0.5) < 1e-12
+      and abs(sm["obs_exp"] - 2 * 8 / (2 * 2)) < 1e-12, str(sm))
+rng_s = np.random.default_rng(5)
+rs = "".join(rng_s.choice(list("ACGT"), 3000, p=[.2, .3, .3, .2]))
+ps = sq.cpg_sites(rs)
+dens = sq.local_density(rs, ps)
+manual_d = [rs[p - 60:p + 62].count("CG") - 1 if p >= 60 and p + 62 <= len(rs) else np.nan for p in ps]
+check("SEQ: local CpG density equals the count in the 122-bp window (as the 450K manifest context)",
+      np.allclose(dens, manual_d, equal_nan=True), f"{len(ps)} CpGs")
+ex_txt = (ROOT / "examples" / "CDKN2A_region_hg38.fa").read_text()
+ex_meta = json.loads((ROOT / "examples" / "CDKN2A_region_hg38.json").read_text())
+ex_seq = sq.read_sequences(ex_txt)[0][0][1]
+ex_isl = sq.cpg_islands(ex_seq, "ucsc")
+check("SEQ islands: real CDKN2A region (hg38) gives exactly the UCSC Genome Browser islands, to the base",
+      [list(x) for x in ex_isl[["start", "end"]].to_numpy()] == ex_meta["ucsc_islands_unmasked"],
+      f"ours {ex_isl[['start', 'end']].to_numpy().tolist()}")
+check("SEQ islands: none in AT-rich random DNA; one in a planted 400-bp CpG-rich block",
+      sq.cpg_islands(rs.replace("C", "A").replace("G", "T") + "", "ucsc").empty
+      and len(sq.cpg_islands("AT" * 500 + "CGGC" * 100 + "TA" * 500, "ucsc")) == 1)
+tj = sq.cpg_islands(ex_seq, "takai_jones")
+check("SEQ islands: Takai & Jones is stricter (fewer islands; each ≥ 500 bp, GC ≥ 55%, O/E ≥ 0.65, overlapping a UCSC island)",
+      0 < len(tj) < len(ex_isl) and (tj["length"] >= 500).all() and (tj["gc"] >= 0.55).all() and (tj["obs_exp"] >= 0.65).all()
+      and all(any(min(e, b) > max(s, a) for a, b in ex_meta["ucsc_islands_unmasked"]) for s, e in zip(tj["start"], tj["end"])),
+      f"{len(tj)} islands")
+# array-CpG recognition on synthetic probes: both strands, and a decoy with the right 42 bp but a different flank
+ctxs = ["".join(rng_s.choice(list("ACGT"), 60)) + "CG" + "".join(rng_s.choice(list("ACGT"), 60)) for _ in range(3)]
+pr = pd.DataFrame({"cpg": ["cg00000001", "cg00000002", "cg00000003"], "context": ctxs})
+idx_s = sq.probe_index(pr)
+decoy = "T" * 30 + ctxs[2][40:82] + "T" * 30            # same 42 bp as probe 3, different flanks
+filler = "".join(rng_s.choice(list("AT"), 200))
+test_seq = filler + ctxs[0] + filler + sq.revcomp(ctxs[1]) + filler + decoy + filler
+hits_s = sq.match_probes(test_seq, sq.cpg_sites(test_seq), idx_s, pr)
+exp_pos = {"cg00000001": 200 + 60, "cg00000002": 200 + 122 + 200 + 60}
+check("SEQ array CpGs: found on both strands at the right position; a 42-bp look-alike with other flanks is rejected",
+      dict(zip(hits_s["cpg"], hits_s["pos"])) == exp_pos and list(hits_s["strand"]) == ["+", "-"], hits_s.to_string())
+check("SEQ bisulfite: unmethylated C->T; with methylated CpGs only CpG C kept",
+      sq.bisulfite("ACGCATCG", True) == "ACGTATCG" and sq.bisulfite("ACGCATCG", False) == "ATGTATTG")
+mdl = json.loads((ROOT / "validation" / "sequence_model.json").read_text())
+pdx = sq.predict(np.array([0, 20, np.nan]), mdl)
+check("SEQ prediction: CpG-poor -> likely methylated, CpG-dense -> likely unmethylated, no context -> unknown; "
+      "recorded validation passed",
+      list(pdx["call"]) == ["likely methylated", "likely unmethylated", "unknown (sequence end)"] and mdl["prediction_passed"]
+      and mdl["tests"]["islands"]["passed"] and mdl["tests"]["array_cpgs"]["passed"], str(list(pdx["call"])))
 
 # ---------------------------------------------------------------- 8. public-site policy (fresh processes)
 import subprocess  # noqa: E402
